@@ -21,16 +21,24 @@ wss.on('connection', (ws) => {
       if (room.size >= 4) return ws.send(JSON.stringify({ t: 'error', msg: 'Комната заполнена' }));
       if (msg.t === 'create') room.set('__host', true);
 
-      me = { id: playerId, name: msg.name, emoji: msg.emoji, body: msg.body, comb: msg.comb, hat: msg.hat, x: 0, y: 0, z: 0, r: 0 };
+      me = {
+        id: playerId,
+        name: msg.name,
+        emoji: msg.emoji,
+        body: msg.body,
+        comb: msg.comb,
+        hat: msg.hat,
+        x: 0, y: 0, z: 0, r: 0
+      };
       room.set(playerId, ws);
-      ws.send(JSON.stringify({ t: 'joined', id: playerId, code: roomCode }));
+      ws._me = me;
+      ws.send(JSON.stringify({ t: 'joined', id: playerId, code: roomCode, map: msg.map || 'city' }));
 
       room.forEach((client, key) => {
         if (key !== '__host' && key !== playerId && client.readyState === 1) {
           ws.send(JSON.stringify({ t: 'pj', p: client._me }));
         }
       });
-      ws._me = me;
       broadcast(roomCode, { t: 'pj', p: me }, ws);
       return;
     }
@@ -55,7 +63,9 @@ function broadcast(code, msg, exclude) {
   if (!room) return;
   const data = JSON.stringify(msg);
   room.forEach((client, key) => {
-    if (key !== '__host' && client !== exclude && client.readyState === 1) client.send(data);
+    if (key !== '__host' && client !== exclude && client.readyState === 1) {
+      client.send(data);
+    }
   });
 }
 
