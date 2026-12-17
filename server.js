@@ -22,11 +22,12 @@ wss.on('connection', (ws) => {
       if (msg.t === 'join' && !room) return send(ws, { t: 'error', msg: 'Комната не найдена' });
       if (msg.t === 'create' && room) return send(ws, { t: 'error', msg: 'Такой код уже занят' });
       if (room && room.players.size >= 4) return send(ws, { t: 'error', msg: 'Комната заполнена' });
-      if (!room) { room = { players: new Map(), items: new Map() }; rooms.set(c, room); }
+      if (!room) { room = { players: new Map(), items: new Map(), map: msg.map || 'city' }; rooms.set(c, room);
+        if (Array.isArray(msg.items)) msg.items.slice(0, 300).forEach(i => room.items.set(i.uid, i)); }
 
       code = c;
       const me = { id, name: msg.name, emoji: msg.emoji, body: msg.body, comb: msg.comb, hat: msg.hat, x: 0, y: 0, z: 0, r: 0, a: 0 };
-      send(ws, { t: 'joined', id, code: c, players: [...room.players.values()], items: [...room.items.values()] });
+      send(ws, { t: 'joined', id, code: c, map: room.map, players: [...room.players.values()], items: [...room.items.values()] });
       room.players.set(ws, me);
       broadcast(room, { t: 'pj', p: me }, ws);
       return;
@@ -41,11 +42,11 @@ wss.on('connection', (ws) => {
       broadcast(room, { ...msg, id }, ws);
     } else if (msg.t === 'place') {
       if (room.items.size >= 300) return;
-      room.items.set(msg.uid, { uid: msg.uid, id: msg.id, x: msg.x, z: msg.z });
+      room.items.set(msg.uid, { uid: msg.uid, id: msg.id, x: msg.x, z: msg.z, ry: msg.ry, s: msg.s });
       broadcast(room, msg, ws);
     } else if (msg.t === 'move') {
       const item = room.items.get(msg.uid);
-      if (item) { item.x = msg.x; item.z = msg.z; }
+      if (item) Object.assign(item, msg, { t: undefined, id: item.id });
       broadcast(room, msg, ws);
     }
   });
